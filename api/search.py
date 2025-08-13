@@ -37,7 +37,11 @@ async def diagnostic_search(r: SearchRequest) -> Dict[str, Any]:
     
     try:
         decision = await asyncio.to_thread(route_query, r.query, []) 
+<<<<<<< HEAD
         # logger.info(f"Search endpoint routing decision for '{user_query}': {decision}", extra={"session_id": session_id, "type": "search_diagnostic"})
+=======
+        logger.info(f"Search endpoint routing decision for '{user_query}': {decision}", extra={"session_id": session_id, "type": "search_diagnostic"})
+>>>>>>> origin/main
 
         # Retrieve from both sources
         rag_nodes = await rag_retriever.aretrieve(r.query)
@@ -72,7 +76,11 @@ async def diagnostic_search(r: SearchRequest) -> Dict[str, Any]:
 
     except Exception as e:
         status = "error"
+<<<<<<< HEAD
         # logger.error("Exception in /search endpoint", exc_info=True, extra={"session_id": session_id, "type": "search_error"})
+=======
+        logger.error("Exception in /search endpoint", exc_info=True, extra={"session_id": session_id, "type": "search_error"})
+>>>>>>> origin/main
         final_response["error"] = f"An error occurred: {e}"
 
     finally:

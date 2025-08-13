@@ -5,12 +5,17 @@ from utils.logging_config import logger
 
 def load_all_faqs() -> pd.DataFrame:
     """Loads and concatenates all FAQ CSV files from the specified folder."""
+<<<<<<< HEAD
     # logger.info(f"Loading all FAQ files from: {settings.CSV_FOLDER_PATH}")
+=======
+    logger.info(f"Loading all FAQ files from: {settings.CSV_FOLDER_PATH}")
+>>>>>>> origin/main
     all_dfs = []
     for csv_file in sorted(settings.CSV_FOLDER_PATH.glob("*.csv")):
         try:
             df = pd.read_csv(csv_file)
             all_dfs.append(df)
+<<<<<<< HEAD
             # logger.info(f" -> Successfully loaded '{csv_file.name}' ({len(df)} rows)")
         except Exception as e:
             # logger.error(f" -> Failed to load '{csv_file.name}': {e}")
@@ -18,14 +23,28 @@ def load_all_faqs() -> pd.DataFrame:
 
     if not all_dfs:
         # logger.warning("No CSV files found in the specified folder, creating an empty DataFrame.")
+=======
+            logger.info(f" -> Successfully loaded '{csv_file.name}' ({len(df)} rows)")
+        except Exception as e:
+            logger.error(f" -> Failed to load '{csv_file.name}': {e}")
+
+    if not all_dfs:
+        logger.warning("No CSV files found in the specified folder, creating an empty DataFrame.")
+>>>>>>> origin/main
         return pd.DataFrame()
 
     faq_df = pd.concat(all_dfs, ignore_index=True)
     if "id" in faq_df.columns:
         faq_df["id"] = faq_df["id"].astype(str)
+<<<<<<< HEAD
         # logger.info(f"Successfully concatenated all FAQ files. Total rows: {len(faq_df)}")
     else:
         # logger.error("Column 'id' not found in concatenated CSVs. The lookup_answer function might fail.")
+=======
+        logger.info(f"Successfully concatenated all FAQ files. Total rows: {len(faq_df)}")
+    else:
+        logger.error("Column 'id' not found in concatenated CSVs. The lookup_answer function might fail.")
+>>>>>>> origin/main
         return pd.DataFrame() # Return empty df to prevent errors
     return faq_df
 
@@ -40,7 +59,11 @@ def lookup_answer(ans_id: str) -> str:
     except IndexError:
         return "Answer not found for the given FAQ ID."
     except Exception as e:
+<<<<<<< HEAD
         # logger.error(f"Error looking up FAQ answer for ID {ans_id}: {e}")
+=======
+        logger.error(f"Error looking up FAQ answer for ID {ans_id}: {e}")
+>>>>>>> origin/main
         return "Could not retrieve answer from FAQ database."
 
 
@@ -76,8 +99,15 @@ def check_semantic_ambiguity(reranked_nodes: list, threshold: int = 3) -> List[s
         return None
     unique_titles = {node.metadata.get("node_title") for node in reranked_nodes if node.metadata.get("node_title")}
     if len(unique_titles) >= threshold:
+<<<<<<< HEAD
         # logger.info(f"High title diversity detected ({len(unique_titles)} >= {threshold}). Triggering ambiguity clarification.")
         return sorted(list(unique_titles))
     
     # logger.info(f"Low title diversity ({len(unique_titles)} < {threshold}). Not ambiguous.")
+=======
+        logger.info(f"High title diversity detected ({len(unique_titles)} >= {threshold}). Triggering ambiguity clarification.")
+        return sorted(list(unique_titles))
+    
+    logger.info(f"Low title diversity ({len(unique_titles)} < {threshold}). Not ambiguous.")
+>>>>>>> origin/main
     return None

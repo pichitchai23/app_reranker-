@@ -30,7 +30,11 @@ class UserChatMemory:
         async with self._lock:
             memory_data = self._get_or_create_memory_data_internal(session_id)
             memory_data["last_successful_query"] = query
+<<<<<<< HEAD
             # logger.info(f"Last successful query context set to -> '{query}'", extra={"session_id": session_id, "type": "memory_update"})
+=======
+            logger.info(f"Last successful query context set to -> '{query}'", extra={"session_id": session_id, "type": "memory_update"})
+>>>>>>> origin/main
 
 
     async def reset_memory(self, session_id: str):
@@ -40,7 +44,11 @@ class UserChatMemory:
                     "buffer": ChatMemoryBuffer.from_defaults(token_limit=self.token_limit),
                     "last_successful_query": None
                 }
+<<<<<<< HEAD
                 # logger.info(f"Memory reset for session_id: {session_id}", extra={"session_id": session_id, "type": "memory_reset"})
+=======
+                logger.info(f"Memory reset for session_id: {session_id}", extra={"session_id": session_id, "type": "memory_reset"})
+>>>>>>> origin/main
 
 
 user_memory_manager = UserChatMemory()

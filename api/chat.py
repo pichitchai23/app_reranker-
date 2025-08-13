@@ -1,6 +1,10 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
+<<<<<<< HEAD
 from typing import Dict, Any, AsyncGenerator, List
+=======
+from typing import Dict, Any, AsyncGenerator
+>>>>>>> origin/main
 from fastapi.responses import JSONResponse, StreamingResponse
 import uuid
 import time
@@ -11,6 +15,7 @@ import asyncio
 from config import settings
 from utils.logging_config import my_log
 from utils.prompts import *
+<<<<<<< HEAD
 from utils.helpers import format_reference
 from core.llm import llm
 from core.memory import user_memory_manager
@@ -18,6 +23,16 @@ from core.retrieval import rag_retriever, reranker, route_query, condense_query
 from llama_index.core.chat_engine import CondensePlusContextChatEngine
 from llama_index.core.llms import ChatMessage
 from llama_index.core.schema import QueryBundle, NodeWithScore
+=======
+from utils.helpers import format_reference, check_semantic_ambiguity
+from core.llm import llm
+from core.memory import user_memory_manager
+# +++ แก้ไข: เพิ่ม reranker ใน import +++
+from core.retrieval import rag_retriever, reranker, route_query, condense_query
+from llama_index.core.chat_engine import CondensePlusContextChatEngine
+from llama_index.core.llms import ChatMessage
+from llama_index.core.schema import QueryBundle
+>>>>>>> origin/main
 
 
 router = APIRouter(
@@ -28,6 +43,7 @@ class ChatRequest(BaseModel):
     session_id: str
     query: str
 
+<<<<<<< HEAD
 # --- START: ✅ ปรับปรุงฟังก์ชันตรวจสอบความกำกวม (Hybrid Logic) ---
 def check_semantic_ambiguity(nodes: List[NodeWithScore], threshold: int = 3) -> list[str] | None:
     """
@@ -49,6 +65,8 @@ def check_semantic_ambiguity(nodes: List[NodeWithScore], threshold: int = 3) -> 
 # --- END: ✅ ปรับปรุงฟังก์ชัน ---
 
 
+=======
+>>>>>>> origin/main
 @router.post("/chat", response_class=JSONResponse)
 async def chat_with_routing(r: ChatRequest) -> Dict[str, Any]:
     start_time = time.time()
@@ -79,17 +97,31 @@ async def chat_with_routing(r: ChatRequest) -> Dict[str, Any]:
             if current_chat_history_str:
                 query_for_retrieval = await condense_query(last_successful_query, current_chat_history_str, user_query)
             
+<<<<<<< HEAD
             retrieved_nodes = await rag_retriever.aretrieve(query_for_retrieval)
             reranked_nodes = await asyncio.to_thread(
                 reranker.postprocess_nodes, retrieved_nodes, query_bundle=QueryBundle(query_for_retrieval)
             )
             final_filtered_nodes = [n for n in reranked_nodes if n.score >= settings.RERANKER_SCORE_THRESHOLD]
+=======
+            # +++ START: แก้ไข Logic เป็น Retrieve -> Rerank -> Filter +++
+            # 1. Retrieve
+            retrieved_nodes = await rag_retriever.aretrieve(query_for_retrieval)
+            # 2. Rerank
+            reranked_nodes = await asyncio.to_thread(
+                reranker.postprocess_nodes, retrieved_nodes, query_bundle=QueryBundle(query_for_retrieval)
+            )
+            # 3. Filter
+            final_filtered_nodes = [n for n in reranked_nodes if n.score >= settings.RERANKER_SCORE_THRESHOLD]
+            # +++ END: แก้ไข Logic +++
+>>>>>>> origin/main
             
             if not final_filtered_nodes:
                 response_source, decision = "NoContext", "RAG_NO_CONTEXT_SCORE"
                 full_response_text = OUT_OF_SCOPE
             else:
                 ambiguous_titles = None
+<<<<<<< HEAD
                 is_first_turn = not current_chat_history_msgs
 
                 # --- START: ✅ ใช้ Logic การตัดสินใจแบบ Hybrid ---
@@ -101,6 +133,10 @@ async def chat_with_routing(r: ChatRequest) -> Dict[str, Any]:
                         # ด่านที่ 2: ถ้าไม่ใช่ Direct Hit ให้ตรวจความหลากหลายของ Title (แก้ปัญหาไม่เจอกำกวม)
                         ambiguous_titles = check_semantic_ambiguity(final_filtered_nodes)
                 # --- END: ✅ Logic การตัดสินใจ ---
+=======
+                if not current_chat_history_msgs:
+                    ambiguous_titles = check_semantic_ambiguity(final_filtered_nodes, threshold=3)
+>>>>>>> origin/main
 
                 if ambiguous_titles:
                     response_source = "SemanticAmbiguityClarification"
@@ -112,6 +148,10 @@ async def chat_with_routing(r: ChatRequest) -> Dict[str, Any]:
                 else:
                     retrieved_nodes_preview = [{"score": float(n.score), "metadata": n.metadata, "text_preview": n.text} for n in final_filtered_nodes]
                     
+<<<<<<< HEAD
+=======
+                    is_first_turn = not current_chat_history_msgs
+>>>>>>> origin/main
                     if is_first_turn:
                         context_str = "\n\n---\n\n".join([node.get_content() for node in final_filtered_nodes])
                         prompt_to_use = FIRST_RAG_PROMPT_TEMPLATE.format(context_str=context_str, question=query_for_retrieval)
@@ -121,6 +161,10 @@ async def chat_with_routing(r: ChatRequest) -> Dict[str, Any]:
                         buffer.put(ChatMessage(role="user", content=user_query))
                         buffer.put(ChatMessage(role="assistant", content=full_response_text.strip()))
                     else:
+<<<<<<< HEAD
+=======
+                        # +++ แก้ไข: เพิ่ม node_postprocessors=[reranker] +++
+>>>>>>> origin/main
                         chat_engine = CondensePlusContextChatEngine.from_defaults(
                             retriever=rag_retriever, 
                             llm=llm, 
@@ -133,7 +177,11 @@ async def chat_with_routing(r: ChatRequest) -> Dict[str, Any]:
                         response_source = "QA"
 
                     if final_filtered_nodes:
+<<<<<<< HEAD
                         reference_path = list({format_reference(n.metadata) for n in final_filtered_nodes})
+=======
+                        reference_path = list({format_reference(node.metadata) for node in final_filtered_nodes})
+>>>>>>> origin/main
                         await user_memory_manager.set_last_successful_query(session_id, query_for_retrieval)
         
         elif decision == 'ABOUT_BOT':
@@ -154,7 +202,11 @@ async def chat_with_routing(r: ChatRequest) -> Dict[str, Any]:
         full_response_text += "\n\nอ้างอิงจาก:\n" + "\n".join([f"- {ref}" for ref in reference_path])
 
     elapsed = time.time() - start_time
+<<<<<<< HEAD
     log_entry = { "query": user_query, "decision": decision, "response": full_response_text, "source": response_source, "reference": reference_path, "status": status, "elapsed_time": f"{elapsed:.3f}s", "retrieved_nodes_preview": retrieved_nodes_preview }
+=======
+    log_entry = { "query": user_query, "decision": decision, "response": full_response_text, "source": response_source, "reference": reference_path, "status": status, "time_seconds": f"{elapsed:.3f}s", "retrieved_nodes_preview": retrieved_nodes_preview }
+>>>>>>> origin/main
     my_log(session_id, log_entry, type_="chat")
     
     return JSONResponse(content=log_entry)
@@ -197,11 +249,24 @@ async def stream_chat_with_routing(r: ChatRequest) -> StreamingResponse:
                     yield f"data: {json.dumps({'type': 'system_message', 'content': 'กำลังสรุปคำถามจากบริบท...'}, ensure_ascii=False)}\n\n"
                     query_for_retrieval = await condense_query(last_successful_query, current_chat_history_str, user_query)
                 
+<<<<<<< HEAD
                 retrieved_nodes = await rag_retriever.aretrieve(query_for_retrieval)
                 reranked_nodes = await asyncio.to_thread(
                     reranker.postprocess_nodes, retrieved_nodes, query_bundle=QueryBundle(query_for_retrieval)
                 )
                 final_filtered_nodes = [n for n in reranked_nodes if n.score >= settings.RERANKER_SCORE_THRESHOLD]
+=======
+                # +++ START: แก้ไข Logic เป็น Retrieve -> Rerank -> Filter +++
+                # 1. Retrieve
+                retrieved_nodes = await rag_retriever.aretrieve(query_for_retrieval)
+                # 2. Rerank
+                reranked_nodes = await asyncio.to_thread(
+                    reranker.postprocess_nodes, retrieved_nodes, query_bundle=QueryBundle(query_for_retrieval)
+                )
+                # 3. Filter
+                final_filtered_nodes = [n for n in reranked_nodes if n.score >= settings.RERANKER_SCORE_THRESHOLD]
+                # +++ END: แก้ไข Logic +++
+>>>>>>> origin/main
                 
                 if not final_filtered_nodes:
                     response_source, decision = "NoContext", "RAG_NO_CONTEXT_SCORE"
@@ -211,6 +276,7 @@ async def stream_chat_with_routing(r: ChatRequest) -> StreamingResponse:
                         await asyncio.sleep(0.005)
                 else:
                     ambiguous_titles = None
+<<<<<<< HEAD
                     is_first_turn = not current_chat_history_msgs
                     
                     # --- START: ✅ ใช้ Logic การตัดสินใจแบบ Hybrid ---
@@ -220,6 +286,10 @@ async def stream_chat_with_routing(r: ChatRequest) -> StreamingResponse:
                         else:
                             ambiguous_titles = check_semantic_ambiguity(final_filtered_nodes)
                     # --- END: ✅ Logic การตัดสินใจ ---
+=======
+                    if not current_chat_history_msgs:
+                        ambiguous_titles = check_semantic_ambiguity(final_filtered_nodes, threshold=3)
+>>>>>>> origin/main
 
                     if ambiguous_titles:
                         response_source = "SemanticAmbiguityClarification"
@@ -235,6 +305,10 @@ async def stream_chat_with_routing(r: ChatRequest) -> StreamingResponse:
                     else:
                         retrieved_nodes_preview = [{"score": float(n.score), "metadata": n.metadata, "text_preview": n.text} for n in final_filtered_nodes]
                         
+<<<<<<< HEAD
+=======
+                        is_first_turn = not current_chat_history_msgs
+>>>>>>> origin/main
                         if is_first_turn:
                             response_source = "QA"
                             context_str = "\n\n---\n\n".join([node.get_content() for node in final_filtered_nodes])
@@ -248,6 +322,10 @@ async def stream_chat_with_routing(r: ChatRequest) -> StreamingResponse:
                             buffer.put(ChatMessage(role="assistant", content=full_response_text.strip()))
                         else:
                             response_source = "QA"
+<<<<<<< HEAD
+=======
+                            # +++ แก้ไข: เพิ่ม node_postprocessors=[reranker] +++
+>>>>>>> origin/main
                             chat_engine = CondensePlusContextChatEngine.from_defaults(
                                 retriever=rag_retriever, 
                                 llm=llm, 
@@ -262,7 +340,11 @@ async def stream_chat_with_routing(r: ChatRequest) -> StreamingResponse:
                                 yield f"data: {json.dumps({'type': 'token', 'content': token}, ensure_ascii=False)}\n\n"
                         
                         if final_filtered_nodes:
+<<<<<<< HEAD
                             reference_path = list({format_reference(n.metadata) for n in final_filtered_nodes})
+=======
+                            reference_path = list({format_reference(node.metadata) for node in final_filtered_nodes})
+>>>>>>> origin/main
                             await user_memory_manager.set_last_successful_query(session_id, query_for_retrieval)
             
             else: # Handle non-RAG decisions for streaming
@@ -290,10 +372,17 @@ async def stream_chat_with_routing(r: ChatRequest) -> StreamingResponse:
                 await asyncio.sleep(0.005)
 
         elapsed = time.time() - start_time
+<<<<<<< HEAD
         log_entry = { "query": user_query, "decision": decision, "response": full_response_text.strip(), "elapsed_time": f"{elapsed:.3f}s", "status": status, "reference": reference_path, "retrieved_nodes_preview": retrieved_nodes_preview }
         my_log(session_id, log_entry, type_="chat/stream")
 
         final_payload = { "type": "final", "session_id": session_id, "query": user_query, 'response': full_response_text.strip(), "source": response_source, "reference": reference_path, "elapsed_time": f"{elapsed:.3f}", "done": True }
+=======
+        log_entry = { "query": user_query, "decision": decision, "response": full_response_text.strip(), "time_seconds": f"{elapsed:.3f}s", "status": status, "reference": reference_path, "retrieved_nodes_preview": retrieved_nodes_preview }
+        my_log(session_id, log_entry, type_="chat/stream")
+
+        final_payload = { "type": "final", "session_id": session_id, "query": user_query, 'response': full_response_text.strip(), "source": response_source, "reference": reference_path, "time_seconds": f"{elapsed:.3f}", "done": True }
+>>>>>>> origin/main
         yield f"data: {json.dumps(final_payload, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(generate_stream_response(), media_type="text/event-stream")

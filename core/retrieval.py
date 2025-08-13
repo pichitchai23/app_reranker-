@@ -7,8 +7,11 @@ from llama_index.core.llms import ChatMessage
 from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 from llama_index.vector_stores.qdrant import QdrantVectorStore
 from llama_index.core.postprocessor import SentenceTransformerRerank
+<<<<<<< HEAD
 # [เพิ่ม] import ที่จำเป็นสำหรับสร้าง Filter
 from qdrant_client.http import models as rest
+=======
+>>>>>>> origin/main
 
 from config import settings
 from core.llm import llm
@@ -17,7 +20,11 @@ from utils.logging_config import logger
 
 def setup_retrieval_components():
     """Initializes and returns all components required for retrieval and ranking."""
+<<<<<<< HEAD
     # logger.info("Setting up retrieval components...")
+=======
+    logger.info("Setting up retrieval components...")
+>>>>>>> origin/main
     
     # 1. Setup LlamaIndex Settings
     embed_model = HuggingFaceEmbedding(model_name=settings.EMBED_MODEL_NAME, device="cuda:0", normalize=True)
@@ -30,11 +37,16 @@ def setup_retrieval_components():
     Settings.metadata_fn = propagate_metadata_fn
     
     # 2. Connect to Qdrant Vector Store
+<<<<<<< HEAD
     # logger.info(f"Connecting to Qdrant at {settings.QDRANT_URL}")
+=======
+    logger.info(f"Connecting to Qdrant at {settings.QDRANT_URL}")
+>>>>>>> origin/main
     client = qdrant_client.QdrantClient(url=settings.QDRANT_URL)
     aclient = qdrant_client.AsyncQdrantClient(url=settings.QDRANT_URL)
     vector_store = QdrantVectorStore(client=client, aclient=aclient, collection_name=settings.QDRANT_COLLECTION)
     rag_index = VectorStoreIndex.from_vector_store(vector_store=vector_store)
+<<<<<<< HEAD
     # logger.info(f"Connected to Qdrant collection: '{settings.QDRANT_COLLECTION}'")
 
     # 3. [เพิ่ม] สร้าง Filter เพื่อเลือกเฉพาะเอกสารที่ status เป็น active
@@ -61,6 +73,28 @@ def setup_retrieval_components():
 
 # --- Initialize all components on startup ---
 reranker, rag_retriever = setup_retrieval_components()
+=======
+    logger.info(f"Connected to Qdrant collection: '{settings.QDRANT_COLLECTION}'")
+
+    # 3. Load Nodes for BM25 Retriever
+    def load_nodes_from_json(path):
+        logger.info(f"Attempting to load nodes from {path}...")
+        with open(path, 'r', encoding='utf-8') as f:
+            nodes_dict = json.load(f)
+        nodes = [Document.from_dict(d) for d in nodes_dict]
+        logger.info(f"Nodes loaded successfully from {path}")
+        return nodes
+
+    # 4. Initialize Reranker and Retrievers
+    logger.info("Initializing Reranker and Retrievers...")
+    reranker = SentenceTransformerRerank(model=settings.RERANKER_MODEL_NAME, top_n=3)
+    rag_retriever = rag_index.as_retriever(similarity_top_k=10)
+ 
+    return  reranker, rag_retriever, 
+
+# --- Initialize all components on startup ---
+reranker, rag_retriever, = setup_retrieval_components()
+>>>>>>> origin/main
 
 
 # --- RAG Logic Functions ---
@@ -75,10 +109,17 @@ def route_query(query: str, chat_history: list[ChatMessage]) -> str:
 
     valid_decisions = ['RAG', 'OUT_OF_SCOPE', 'NEW_TOPIC', 'AMBIGUOUS', 'ABOUT_BOT']
     if decision not in valid_decisions:
+<<<<<<< HEAD
         # logger.warning(f"Router returned unexpected value: '{decision}'. Defaulting to 'OUT_OF_SCOPE'.")
         return 'OUT_OF_SCOPE'
 
     # logger.info(f"Routing decision: '{decision}' for query: '{query}'")
+=======
+        logger.warning(f"Router returned unexpected value: '{decision}'. Defaulting to 'OUT_OF_SCOPE'.")
+        return 'OUT_OF_SCOPE'
+
+    logger.info(f"Routing decision: '{decision}' for query: '{query}'")
+>>>>>>> origin/main
     return decision
 
 
@@ -93,12 +134,20 @@ async def condense_query(last_query_context: str, chat_history: str, current_que
         question=current_question
     )
     
+<<<<<<< HEAD
     # logger.info("Condensing query with LLM...")
+=======
+    logger.info("Condensing query with LLM...")
+>>>>>>> origin/main
     response = await llm.acomplete(prompt)
     condensed_question = response.text.replace("คำค้นหาใหม่ที่สมบูรณ์:", "").strip()
     
     if not condensed_question: 
         condensed_question = current_question
         
+<<<<<<< HEAD
     # logger.info(f"--- Original Question: {current_question} --- Condensed Question: {condensed_question} ---")
+=======
+    logger.info(f"--- Original Question: {current_question} --- Condensed Question: {condensed_question} ---")
+>>>>>>> origin/main
     return condensed_question
