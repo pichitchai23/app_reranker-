@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     # Path Settings
     LOG_DIR: Path
     CSV_FOLDER_PATH: Path
+    BM25_NODES_PATH: Path
     
     # Logger name
     LOGGER_NAME: str = "dol_debug_reraker_ai-din"

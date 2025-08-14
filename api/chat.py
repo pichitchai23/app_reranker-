@@ -14,7 +14,8 @@ from utils.prompts import *
 from utils.helpers import format_reference
 from core.llm import llm
 from core.memory import user_memory_manager
-from core.retrieval import rag_retriever, reranker, route_query, condense_query
+# [แก้ไข] Import 'fusion_retriever' แทน 'rag_retriever'
+from core.retrieval import fusion_retriever, reranker, route_query, condense_query
 from llama_index.core.chat_engine import CondensePlusContextChatEngine
 from llama_index.core.llms import ChatMessage
 from llama_index.core.schema import QueryBundle, NodeWithScore
@@ -28,7 +29,7 @@ class ChatRequest(BaseModel):
     session_id: str
     query: str
 
-# --- START: ✅ ปรับปรุงฟังก์ชันตรวจสอบความกำกวม (Hybrid Logic) ---
+# --- ฟังก์ชันตรวจสอบความกำกวม (Hybrid Logic) ---
 def check_semantic_ambiguity(nodes: List[NodeWithScore], threshold: int = 3) -> list[str] | None:
     """
     ตรวจสอบความกำกวมจากความหลากหลายของหัวข้อ (Title) ของเอกสาร
@@ -46,7 +47,6 @@ def check_semantic_ambiguity(nodes: List[NodeWithScore], threshold: int = 3) -> 
         return unique_titles
             
     return None
-# --- END: ✅ ปรับปรุงฟังก์ชัน ---
 
 
 @router.post("/chat", response_class=JSONResponse)
@@ -79,7 +79,9 @@ async def chat_with_routing(r: ChatRequest) -> Dict[str, Any]:
             if current_chat_history_str:
                 query_for_retrieval = await condense_query(last_successful_query, current_chat_history_str, user_query)
             
-            retrieved_nodes = await rag_retriever.aretrieve(query_for_retrieval)
+            # [แก้ไข] เปลี่ยนมาใช้ fusion_retriever เพื่อดึงข้อมูลแบบ Hybrid
+            retrieved_nodes = await fusion_retriever.aretrieve(query_for_retrieval)
+            
             reranked_nodes = await asyncio.to_thread(
                 reranker.postprocess_nodes, retrieved_nodes, query_bundle=QueryBundle(query_for_retrieval)
             )
@@ -92,15 +94,11 @@ async def chat_with_routing(r: ChatRequest) -> Dict[str, Any]:
                 ambiguous_titles = None
                 is_first_turn = not current_chat_history_msgs
 
-                # --- START: ✅ ใช้ Logic การตัดสินใจแบบ Hybrid ---
                 if is_first_turn:
-                    # ด่านที่ 1: ตรวจสอบ "Direct Hit" (แก้ปัญหากำกวมผิด)
                     if final_filtered_nodes[0].score > 0.98:
                         ambiguous_titles = None 
                     else:
-                        # ด่านที่ 2: ถ้าไม่ใช่ Direct Hit ให้ตรวจความหลากหลายของ Title (แก้ปัญหาไม่เจอกำกวม)
                         ambiguous_titles = check_semantic_ambiguity(final_filtered_nodes)
-                # --- END: ✅ Logic การตัดสินใจ ---
 
                 if ambiguous_titles:
                     response_source = "SemanticAmbiguityClarification"
@@ -121,8 +119,9 @@ async def chat_with_routing(r: ChatRequest) -> Dict[str, Any]:
                         buffer.put(ChatMessage(role="user", content=user_query))
                         buffer.put(ChatMessage(role="assistant", content=full_response_text.strip()))
                     else:
+                        # [แก้ไข] เปลี่ยน retriever เป็น fusion_retriever ใน Chat Engine
                         chat_engine = CondensePlusContextChatEngine.from_defaults(
-                            retriever=rag_retriever, 
+                            retriever=fusion_retriever, 
                             llm=llm, 
                             memory=buffer, 
                             context_prompt=CONDENSE_PLUS_CONTEXT_PROMPT_TEMPLATE,
@@ -141,7 +140,7 @@ async def chat_with_routing(r: ChatRequest) -> Dict[str, Any]:
         elif decision == 'AMBIGUOUS':
              full_response_text, response_source = "สวัสดีครับ เพื่อให้ได้คำตอบที่ถูกต้อง รบกวนช่วยระบุเพิ่มเติมได้ไหมครับว่าคำถามของคุณเกี่ยวกับเรื่องใดครับ?", "Ambiguous"
         elif decision == 'OUT_OF_SCOPE':
-            full_response_text, response_source = OUT_OF_SCOPE, "OutOfScope"
+            full_response_text, response_source = OUT_OF_SCOPE, "Out_Of_Scope"
         else:
             status = "error"
             full_response_text = f"Error: Invalid decision '{decision}'"
@@ -197,7 +196,9 @@ async def stream_chat_with_routing(r: ChatRequest) -> StreamingResponse:
                     yield f"data: {json.dumps({'type': 'system_message', 'content': 'กำลังสรุปคำถามจากบริบท...'}, ensure_ascii=False)}\n\n"
                     query_for_retrieval = await condense_query(last_successful_query, current_chat_history_str, user_query)
                 
-                retrieved_nodes = await rag_retriever.aretrieve(query_for_retrieval)
+                # [แก้ไข] เปลี่ยนมาใช้ fusion_retriever เพื่อดึงข้อมูลแบบ Hybrid
+                retrieved_nodes = await fusion_retriever.aretrieve(query_for_retrieval)
+                
                 reranked_nodes = await asyncio.to_thread(
                     reranker.postprocess_nodes, retrieved_nodes, query_bundle=QueryBundle(query_for_retrieval)
                 )
@@ -213,13 +214,11 @@ async def stream_chat_with_routing(r: ChatRequest) -> StreamingResponse:
                     ambiguous_titles = None
                     is_first_turn = not current_chat_history_msgs
                     
-                    # --- START: ✅ ใช้ Logic การตัดสินใจแบบ Hybrid ---
                     if is_first_turn:
                         if final_filtered_nodes[0].score > 0.98:
                             ambiguous_titles = None
                         else:
                             ambiguous_titles = check_semantic_ambiguity(final_filtered_nodes)
-                    # --- END: ✅ Logic การตัดสินใจ ---
 
                     if ambiguous_titles:
                         response_source = "SemanticAmbiguityClarification"
@@ -248,8 +247,9 @@ async def stream_chat_with_routing(r: ChatRequest) -> StreamingResponse:
                             buffer.put(ChatMessage(role="assistant", content=full_response_text.strip()))
                         else:
                             response_source = "QA"
+                            # [แก้ไข] เปลี่ยน retriever เป็น fusion_retriever ใน Chat Engine
                             chat_engine = CondensePlusContextChatEngine.from_defaults(
-                                retriever=rag_retriever, 
+                                retriever=fusion_retriever, 
                                 llm=llm, 
                                 memory=buffer, 
                                 context_prompt=CONDENSE_PLUS_CONTEXT_PROMPT_TEMPLATE,
@@ -265,11 +265,11 @@ async def stream_chat_with_routing(r: ChatRequest) -> StreamingResponse:
                             reference_path = list({format_reference(n.metadata) for n in final_filtered_nodes})
                             await user_memory_manager.set_last_successful_query(session_id, query_for_retrieval)
             
-            else: # Handle non-RAG decisions for streaming
+            else:
                 text_to_stream = ""
                 if decision == 'ABOUT_BOT': response_source, text_to_stream = "About_Bot", ABOUT_BOT
                 elif decision == 'AMBIGUOUS': response_source, text_to_stream = "Ambiguous", "สวัสดีครับ เพื่อให้ได้คำตอบที่ถูกต้อง รบกวนช่วยระบุเพิ่มเติมได้ไหมครับว่าคำถามของคุณเกี่ยวกับเรื่องใดครับ?"
-                elif decision == 'OUT_OF_SCOPE': response_source, text_to_stream = "OutOfScope", OUT_OF_SCOPE
+                elif decision == 'OUT_OF_SCOPE': response_source, text_to_stream = "Out_Of_Scope", OUT_OF_SCOPE
                 else: status, text_to_stream = "error", f"Error: Invalid decision '{decision}'"
                 
                 for char in text_to_stream:
